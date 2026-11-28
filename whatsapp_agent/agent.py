@@ -37,6 +37,11 @@ def normalize_phone(raw, country="972"):
     return digits if 10 <= len(digits) <= 15 else None
 
 
+def is_landline(phone):
+    """Israeli landlines: 02/03/04/08/09 -> may not have WhatsApp."""
+    return phone.startswith("972") and phone[3:4] in "23489"
+
+
 def load_env(path):
     if os.path.exists(path):
         for line in open(path, encoding="utf-8"):
@@ -126,6 +131,7 @@ def main():
         else:
             seen.add(phone)
             todo.append((phone, row))
+    todo.sort(key=lambda t: int(t[1].get("priority") or 9))
     todo = todo[: a.limit]
     print(f"\n{len(todo)} hall(s) to contact (mode={a.mode})\n")
 
@@ -134,10 +140,13 @@ def main():
         for phone, row in todo:
             text = render(template, row)
             url = f"https://wa.me/{phone}?text={urllib.parse.quote(text)}"
-            items.append(f'<li><a href="{html.escape(url)}" target="_blank">'
+            star = "⭐ " if row.get("priority") == "1" else ""
+            land = (' <small style="color:#b45309">☎ קו נייח – ייתכן שאין וואטסאפ, '
+                    'אם לא עובד: להתקשר ולבקש נייד</small>') if is_landline(phone) else ""
+            items.append(f'<li>{star}<a href="{html.escape(url)}" target="_blank">'
                          f'{html.escape(row.get("name", phone))}</a> '
-                         f'<small>{phone}</small></li>')
-            print(f"  {row.get('name')}: {url[:70]}...")
+                         f'<small>{row.get("city", "")} · {phone}</small>{land}</li>')
+            print(f"  {star}{row.get('name')} ({phone}){' [landline]' if land else ''}")
         out = os.path.join(HERE, "links.html")
         with open(out, "w", encoding="utf-8") as f:
             f.write('<!doctype html><meta charset="utf-8"><meta name="viewport" '
